@@ -10,11 +10,11 @@
  *    次のユーザーとして実行：自分 ／ アクセスできるユーザー：全員
  * 3. 表示された URL（…/exec）をアプリの GAS_URL に入れる
  *
- * シート「試合」に1試合1行で保存する。最後の列（data）がアプリ用の元データ。
+ * シート「試合」に1試合1行で保存する（種目は PK／ストラックアウト）。最後の列（data）がアプリ用の元データ。
  * 行を消すとアプリからも消える。data 以外の列は見やすくするための写しなので、直しても反映されない。
  */
 const SHEET = '試合';
-const HEAD = ['id', '日時', '対戦', 'スコア', '勝者', 'サドンデス', 'data'];
+const HEAD = ['id', '種目', '日時', '対戦', 'スコア', '勝者', 'サドンデス', 'data'];
 
 function sheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -24,7 +24,26 @@ function sheet_() {
     sh.appendRow(HEAD);
     sh.setFrozenRows(1);
   }
+  addKindColumn_(sh);
   return sh;
+}
+
+// 「種目」の列がない古いシートに、id の右へ列を足して埋める（1回だけ）
+function addKindColumn_(sh) {
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  if (head.indexOf('種目') >= 0) return;
+  sh.insertColumnAfter(1);
+  sh.getRange(1, 2).setValue('種目');
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return;
+  const data = sh.getRange(2, HEAD.length, n, 1).getValues();
+  sh.getRange(2, 2, n, 1).setValues(data.map(r => {
+    try { return [kind_(JSON.parse(r[0]))]; } catch (e) { return ['']; }
+  }));
+}
+
+function kind_(r) {
+  return r.type === 'so' ? 'ストラックアウト' : 'PK';
 }
 
 function json_(o) {
@@ -54,6 +73,7 @@ function rowData_(r) {
   const d = new Date(r.date);
   return [
     r.id,
+    kind_(r),
     Utilities.formatDate(d, 'Asia/Tokyo', 'yyyy/MM/dd HH:mm'),
     names.join(' vs '),
     r.scores.join(' - '),
@@ -64,7 +84,13 @@ function rowData_(r) {
 }
 
 function doGet() {
-  return json_({ ok: true, matches: list_() });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    return json_({ ok: true, matches: list_() });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // 本文は text/plain の JSON：{ ops: [{ op:'put', rec } | { op:'del', id }] }
