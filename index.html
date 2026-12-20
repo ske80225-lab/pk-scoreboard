@@ -182,7 +182,9 @@ nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;b
 // 人ごとの色（A・B・C）。勝ち/ゴール＝緑、負け/失敗＝赤は別に固定
 const SLOT_COLORS=['#6b8cff','#f2b84b','#e879a8'];
 const STAT_COLORS=['#6b8cff','#f2b84b','#e879a8','#4fd1c5','#b28cff','#9aa3ab'];
-const LS={setup:'pk.setup',hist:'pk.history',cur:'pk.current'};
+const LS={setup:'pk.setup',hist:'pk.history',cur:'pk.current',queue:'pk.queue',key:'pk.key',migrated:'pk.migrated'};
+// スプレッドシート（gas/Code.gs をウェブアプリとして公開した …/exec の URL）。空ならこの端末だけに保存
+const GAS_URL='';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -229,21 +231,26 @@ function ask(msg,{ok='OK',cancel='キャンセル',danger=false}={}){
 }
 
 /* ---------- 保存（端末 + クラウドDB） ---------- */
-let db=null, syncState='local'; // local | loading | ok | error
+let db=null, syncState='local'; // local | loading | ok | error | offline | nokey | keyerr
+let mode='local'; // local | db（claude.ai） | gas（スプレッドシート）
+let queue=load(LS.queue,[]), gasKey=load(LS.key,''), syncing=false, syncAgain=false;
 function saveLocal(){store(LS.hist,history)}
 const sortHist=()=>history.sort((a,b)=>a.date<b.date?-1:1);
 function syncErr(e){console.warn(e);syncState='error';render()}
 function addRec(r){history=history.filter(h=>h.id!==r.id);history.push(r);sortHist();saveLocal();
-  if(db) db.doc('matches/'+r.id).set(JSON.parse(JSON.stringify(r))).catch(syncErr)}
+  if(db) db.doc('matches/'+r.id).set(JSON.parse(JSON.stringify(r))).catch(syncErr);
+  else if(mode==='gas') enqueue({op:'put',rec:JSON.parse(JSON.stringify(r))})}
 function removeRec(id){history=history.filter(h=>h.id!==id);saveLocal();
-  if(db) db.doc('matches/'+id).delete().catch(syncErr)}
+  if(db) db.doc('matches/'+id).delete().catch(syncErr);
+  else if(mode==='gas') enqueue({op:'del',id})}
 let setupTimer;
 function saveSetup(){store(LS.setup,setup);
   if(!db) return; clearTimeout(setupTimer);
   setupTimer=setTimeout(()=>db.doc('config/setup').set(JSON.parse(JSON.stringify(setup))).catch(syncErr),800)}
 async function connectDb(){
   try{ db=window.claude&&await window.claude.use('db'); }catch(e){ db=null }
-  if(!db) return;
+  if(!db){startGas();return}
+  mode='db';
   syncState='loading'; render();
   const timer=setTimeout(()=>{if(syncState==='loading'){syncState='error';render()}},10000);
   let migrated=false;
@@ -266,6 +273,51 @@ async function connectDb(){
     if(s.exists&&!s.metadata.fromCache){const v=s.data();if(v&&Array.isArray(v.roster)&&Array.isArray(v.sel)){setup=JSON.parse(JSON.stringify(v));fixRoster();store(LS.setup,setup);render()}}
     else if(!s.exists&&!s.metadata.fromCache) db.doc('config/setup').set(JSON.parse(JSON.stringify(setup))).catch(syncErr);
   }catch(e){}
+}
+
+/* ---------- 保存：スプレッドシート（GAS） ---------- */
+const opId=o=>o.op==='put'?o.rec.id:o.id;
+const isSample=id=>String(id).startsWith('s');
+function enqueue(o){const id=opId(o);queue=queue.filter(q=>opId(q)!==id);queue.push(o);store(LS.queue,queue);gasSync()}
+function applyRemote(list){
+  let h=list.filter(r=>r&&r.id&&Array.isArray(r.players));
+  for(const q of queue){h=h.filter(r=>r.id!==opId(q)); if(q.op==='put') h.push(q.rec)} // 未送信の分を上乗せ
+  if(!load(LS.migrated,false)){const ids=new Set(h.map(r=>r.id));for(const r of history) if(!ids.has(r.id)) h.push(r)} // まだ送っていない端末の記録は残す
+  history=h; sortHist(); saveLocal();
+}
+async function gasSync(){
+  if(mode!=='gas') return;
+  if(syncing){syncAgain=true;return}
+  syncing=true; syncAgain=false;
+  const sent=queue.slice();
+  try{
+    let res;
+    if(gasKey){
+      res=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:gasKey,ops:sent})}).then(r=>r.json());
+    }else res=await fetch(GAS_URL).then(r=>r.json());
+    if(!res.ok){syncState=res.error==='key'?'keyerr':'offline';}
+    else{
+      if(gasKey){queue=queue.filter(q=>!sent.includes(q));store(LS.queue,queue);}
+      // 初めてつながったとき：この端末にだけある試合を1回だけ送る（サンプルは送らない）
+      if(gasKey&&!load(LS.migrated,false)){
+        const ids=new Set(res.matches.map(r=>r.id));
+        for(const r of history) if(!ids.has(r.id)&&!isSample(r.id)&&!queue.some(q=>opId(q)===r.id)) queue.push({op:'put',rec:r});
+        store(LS.queue,queue); store(LS.migrated,true); if(queue.length) syncAgain=true;
+      }
+      applyRemote(res.matches);
+      syncState=gasKey?'ok':'nokey';
+    }
+  }catch(e){console.warn(e);syncState='offline'}
+  syncing=false; render();
+  if(syncAgain&&syncState==='ok') gasSync();
+}
+function saveKey(){const v=($('#gkey')||{}).value||'';gasKey=v.trim();store(LS.key,gasKey);syncState='loading';render();gasSync()}
+function resetKey(){gasKey='';store(LS.key,'');syncState='nokey';render()}
+function startGas(){
+  if(db||!GAS_URL) return;
+  mode='gas'; syncState='loading'; render(); gasSync();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gasSync()});
+  addEventListener('online',gasSync);
 }
 
 /* ---------- PKルール ---------- */
@@ -581,12 +633,21 @@ function sample(){
 
 /* ---------- 画面：設定 ---------- */
 function renderSettings(){
-  const t={local:'この端末に保存しています',loading:'読み込み中…',ok:'クラウドに保存しています（スマホとパソコンで共有）',error:'クラウドにつながりません。この端末に保存中です'}[syncState];
+  const n=queue.length, wait=n?`（未送信 ${n}件）`:'';
+  const t={local:'この端末に保存しています',loading:'読み込み中…',
+    ok:mode==='gas'?'スプレッドシートに保存しています（どの端末でも同じ記録）'+wait:'クラウドに保存しています（スマホとパソコンで共有）',
+    error:'クラウドにつながりません。この端末に保存中です',
+    offline:'スプレッドシートにつながりません。この端末に保存して、あとで送ります'+wait,
+    nokey:'合言葉を入れると、記録をスプレッドシートに送れます'+wait,
+    keyerr:'合言葉が違います'+wait}[syncState];
+  const keyUI=mode!=='gas'?'':(syncState==='nokey'||syncState==='keyerr')
+    ?`<div class="mem"><input id="gkey" type="password" autocomplete="off" placeholder="合言葉"><button class="outline" onclick="saveKey()">保存</button></div>`
+    :`<div class="dlgrow" style="margin:4px 0 10px"><button class="outline" onclick="gasSync()">最新にする</button><button class="outline" onclick="resetKey()">合言葉を入れ直す</button></div>`;
   return `<div class="card"><div class="ttl">メンバー</div>
     ${MEMBERS.map((n,i)=>`<div class="mem">${av(n,SLOT_COLORS[i],true)}<b>${esc(n)}</b></div>`).join('')}
   </div>
   <div class="card"><div class="ttl">記録</div>
-    <p class="cap" style="margin:0 0 6px">${t}</p>
+    <p class="cap" style="margin:0 0 6px">${t}</p>${keyUI}
     <button class="danger" onclick="clearAll()">記録を全部消す</button>
   </div>`;
 }

@@ -18,7 +18,7 @@
 - サイト：https://ske80225-lab.github.io/pk-scoreboard/
 - リポジトリ：https://github.com/ske80225-lab/pk-scoreboard （**public**、`origin` / `main`、Pages は main のルートから配信）
 - デプロイ：コミットして `git push` すると1〜2分で反映。名前とアイコンの絵は公開されている前提。
-- 記録はその端末の localStorage だけに保存（端末間で共有されない）。
+- 記録はスプレッドシート（GAS）に保存。`GAS_URL` が空のあいだは端末の localStorage だけ。
 
 ### サブ：claude.ai アーティファクト（クラウド保存つき）
 - https://claude.ai/artifact/VUUehEHNNgJC5qAgUAaCEL（slug `e696010d-fc8d-4076-be8d-5195ad34fe69`、本人のみ）
@@ -27,6 +27,13 @@
 - 2026-12-20 時点のアーティファクトは、Favicon を base64 で埋め込んでいた版のまま（GitHub Pages 化の前）。
 
 ## 保存
+- GitHub Pages では Google スプレッドシート（GAS）に保存して、どの端末でも同じ記録を見られるようにする。
+  - コードは `gas/Code.gs`。スプレッドシートに貼ってウェブアプリ（実行：自分／アクセス：全員）として公開し、`…/exec` の URL を index.html の `GAS_URL` に入れる。空ならこの端末だけに保存。
+  - 書き込みには合言葉が要る（GAS のスクリプトプロパティ `POST_KEY`）。合言葉はコードに書かない（公開リポジトリのため）。端末ごとに設定画面で1回入れ、localStorage `pk.key` に記憶。読み取りは合言葉なし。
+  - シート「試合」に1試合1行（id・日時・対戦・スコア・勝者・サドンデス・data）。アプリが使うのは data 列（JSON）だけ。行を消すとアプリからも消える。
+  - 送れなかった操作は `pk.queue` に溜めて、次につながったときに送る。
+  - 端末が初めてつながったとき、その端末にだけある試合を1回だけ送る（`pk.migrated`）。サンプルデータ（id が `s` で始まる）は送らない。
+  - GAS のデプロイ・合言葉の設定はユーザーの Google アカウントでの手作業（Claude からはできない）。
 - claude.ai アーティファクトで開いたときだけ db 機能（クラウド）を使う。GitHub Pages など claude.ai 以外では `claude.use("db")` が使えないので localStorage のみ。
 - アーティファクトの db 機能を使用（rules：read view / write owner）。
 - 試合記録：`matches/<id>`（1試合1ドキュメント）
