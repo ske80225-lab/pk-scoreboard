@@ -182,7 +182,7 @@ nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;b
 // 人ごとの色（A・B・C）。勝ち/ゴール＝緑、負け/失敗＝赤は別に固定
 const SLOT_COLORS=['#6b8cff','#f2b84b','#e879a8'];
 const STAT_COLORS=['#6b8cff','#f2b84b','#e879a8','#4fd1c5','#b28cff','#9aa3ab'];
-const LS={setup:'pk.setup',hist:'pk.history',cur:'pk.current',queue:'pk.queue',key:'pk.key',migrated:'pk.migrated'};
+const LS={setup:'pk.setup',hist:'pk.history',cur:'pk.current',queue:'pk.queue',migrated:'pk.migrated'};
 // スプレッドシート（gas/Code.gs をウェブアプリとして公開した …/exec の URL）。空ならこの端末だけに保存
 const GAS_URL='';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
@@ -231,9 +231,9 @@ function ask(msg,{ok='OK',cancel='キャンセル',danger=false}={}){
 }
 
 /* ---------- 保存（端末 + クラウドDB） ---------- */
-let db=null, syncState='local'; // local | loading | ok | error | offline | nokey | keyerr
+let db=null, syncState='local'; // local | loading | ok | error | offline
 let mode='local'; // local | db（claude.ai） | gas（スプレッドシート）
-let queue=load(LS.queue,[]), gasKey=load(LS.key,''), syncing=false, syncAgain=false;
+let queue=load(LS.queue,[]), syncing=false, syncAgain=false;
 function saveLocal(){store(LS.hist,history)}
 const sortHist=()=>history.sort((a,b)=>a.date<b.date?-1:1);
 function syncErr(e){console.warn(e);syncState='error';render()}
@@ -291,28 +291,23 @@ async function gasSync(){
   syncing=true; syncAgain=false;
   const sent=queue.slice();
   try{
-    let res;
-    if(gasKey){
-      res=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:gasKey,ops:sent})}).then(r=>r.json());
-    }else res=await fetch(GAS_URL).then(r=>r.json());
-    if(!res.ok){syncState=res.error==='key'?'keyerr':'offline';}
+    const res=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({ops:sent})}).then(r=>r.json());
+    if(!res.ok) syncState='offline';
     else{
-      if(gasKey){queue=queue.filter(q=>!sent.includes(q));store(LS.queue,queue);}
+      queue=queue.filter(q=>!sent.includes(q));store(LS.queue,queue);
       // 初めてつながったとき：この端末にだけある試合を1回だけ送る（サンプルは送らない）
-      if(gasKey&&!load(LS.migrated,false)){
+      if(!load(LS.migrated,false)){
         const ids=new Set(res.matches.map(r=>r.id));
         for(const r of history) if(!ids.has(r.id)&&!isSample(r.id)&&!queue.some(q=>opId(q)===r.id)) queue.push({op:'put',rec:r});
         store(LS.queue,queue); store(LS.migrated,true); if(queue.length) syncAgain=true;
       }
       applyRemote(res.matches);
-      syncState=gasKey?'ok':'nokey';
+      syncState='ok';
     }
   }catch(e){console.warn(e);syncState='offline'}
   syncing=false; render();
   if(syncAgain&&syncState==='ok') gasSync();
 }
-function saveKey(){const v=($('#gkey')||{}).value||'';gasKey=v.trim();store(LS.key,gasKey);syncState='loading';render();gasSync()}
-function resetKey(){gasKey='';store(LS.key,'');syncState='nokey';render()}
 function startGas(){
   if(db||!GAS_URL) return;
   mode='gas'; syncState='loading'; render(); gasSync();
@@ -637,12 +632,8 @@ function renderSettings(){
   const t={local:'この端末に保存しています',loading:'読み込み中…',
     ok:mode==='gas'?'スプレッドシートに保存しています（どの端末でも同じ記録）'+wait:'クラウドに保存しています（スマホとパソコンで共有）',
     error:'クラウドにつながりません。この端末に保存中です',
-    offline:'スプレッドシートにつながりません。この端末に保存して、あとで送ります'+wait,
-    nokey:'合言葉を入れると、記録をスプレッドシートに送れます'+wait,
-    keyerr:'合言葉が違います'+wait}[syncState];
-  const keyUI=mode!=='gas'?'':(syncState==='nokey'||syncState==='keyerr')
-    ?`<div class="mem"><input id="gkey" type="password" autocomplete="off" placeholder="合言葉"><button class="outline" onclick="saveKey()">保存</button></div>`
-    :`<div class="dlgrow" style="margin:4px 0 10px"><button class="outline" onclick="gasSync()">最新にする</button><button class="outline" onclick="resetKey()">合言葉を入れ直す</button></div>`;
+    offline:'スプレッドシートにつながりません。この端末に保存して、あとで送ります'+wait}[syncState];
+  const keyUI=mode!=='gas'?'':`<div class="dlgrow" style="margin:4px 0 10px"><button class="outline" onclick="gasSync()">最新にする</button></div>`;
   return `<div class="card"><div class="ttl">メンバー</div>
     ${MEMBERS.map((n,i)=>`<div class="mem">${av(n,SLOT_COLORS[i],true)}<b>${esc(n)}</b></div>`).join('')}
   </div>

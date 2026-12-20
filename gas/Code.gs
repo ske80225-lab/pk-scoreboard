@@ -3,10 +3,9 @@
  *
  * 使い方
  * 1. スプレッドシートの「拡張機能 > Apps Script」にこのファイルの中身を貼る
- * 2. 「プロジェクトの設定 > スクリプト プロパティ」に POST_KEY（合言葉）を追加
- * 3. 「デプロイ > 新しいデプロイ > ウェブアプリ」
+ * 2. 「デプロイ > 新しいデプロイ > ウェブアプリ」
  *    次のユーザーとして実行：自分 ／ アクセスできるユーザー：全員
- * 4. 表示された URL（…/exec）をアプリの GAS_URL に入れる
+ * 3. 表示された URL（…/exec）をアプリの GAS_URL に入れる
  *
  * シート「試合」に1試合1行で保存する。最後の列（data）がアプリ用の元データ。
  * 行を消すとアプリからも消える。data 以外の列は見やすくするための写しなので、直しても反映されない。
@@ -65,13 +64,10 @@ function doGet() {
   return json_({ ok: true, matches: list_() });
 }
 
-// 本文は text/plain の JSON：{ key, ops: [{ op:'put', rec } | { op:'del', id }] }
+// 本文は text/plain の JSON：{ ops: [{ op:'put', rec } | { op:'del', id }] }
 function doPost(e) {
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad' }); }
-  const key = PropertiesService.getScriptProperties().getProperty('POST_KEY');
-  if (!key || body.key !== key) return json_({ ok: false, error: 'key' });
-
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
