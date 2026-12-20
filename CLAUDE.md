@@ -4,22 +4,30 @@
 
 ## ファイル
 - `index.html` … アプリ本体（HTML・CSS・JSが1ファイルにまとまっている）
-- `icons/` … メンバーのアイコン画像（ドット絵）。外側の白を透明にしたPNG。
+- `icons/mutsumi.png` `yosuke.png` `saki.png` … メンバーのアイコン（ドット絵、外側の白を透明にしたPNG）。
   ページには base64 で埋め込んで使っている（`ICON_FILES`）。画像を変えたら埋め込みも作り直す。
-
-- `icons/app-icon-*.png` … アプリアイコン（「PK APP」のゴールとボール）。元画像は `app-icon-original.png`。
-  64px を Favicon、180px を apple-touch-icon として `<head>` に base64 で埋め込み。
-- `thumb.png` … アーティファクトのサムネイル（1200×630、アプリアイコンを中央に配置）。
-  `<link rel="artifact-thumbnail" href="thumb.png">` は index.html の先頭 8KB 以内に置く必要がある。
+- アプリアイコン（「PK APP」のゴールとボール。元画像 `icons/app-icon-original.png`）
+  - `favicon.ico`（16/32/48）、`icons/app-icon-64.png` … Favicon
+  - `apple-touch-icon.png`（180）… iPhone のホーム画面
+  - `icons/icon-192.png` `icon-512.png` ＋ `site.webmanifest`（名前「PK対決」）… ホーム画面に追加したとき
+- `thumb.png` … claude.ai アーティファクトのサムネイル（1200×630）。
+  `<link rel="artifact-thumbnail" href="thumb.png">` は index.html の先頭 8KB 以内に置く。
 
 ## 公開先（デプロイ）
-- claude.ai アーティファクト：https://claude.ai/artifact/VUUehEHNNgJC5qAgUAaCEL
-- slug：`e696010d-fc8d-4076-be8d-5195ad34fe69`
-- デプロイ方法：`publish_files` で `index.html` を `index.html` として同じ slug に上書きする（base_version は直前のバージョン）。サムネイルを変えたときは `thumb.png` も一緒に送る。
-- claude.ai で開いたときのタブのアイコンとホーム画面のアイコンは claude.ai 側のものになり、ページから変えられない。自前の Favicon・アプリアイコンが効くのは、HTMLファイルを直接開いたときや自前でホスティングしたとき。
-- 公開範囲は本人のみ（owner）。
+### メイン：GitHub Pages（エンブレム図鑑・サイズ表と同じ形）
+- サイト：https://ske80225-lab.github.io/pk-scoreboard/
+- リポジトリ：https://github.com/ske80225-lab/pk-scoreboard （**public**、`origin` / `main`、Pages は main のルートから配信）
+- デプロイ：コミットして `git push` すると1〜2分で反映。名前とアイコンの絵は公開されている前提。
+- 記録はその端末の localStorage だけに保存（端末間で共有されない）。
 
-## 保存（クラウドDB）
+### サブ：claude.ai アーティファクト（クラウド保存つき）
+- https://claude.ai/artifact/VUUehEHNNgJC5qAgUAaCEL（slug `e696010d-fc8d-4076-be8d-5195ad34fe69`、本人のみ）
+- デプロイ：`publish_files` で `index.html` と、参照しているファイル（`thumb.png`・`favicon.ico`・`apple-touch-icon.png`・`site.webmanifest`・`icons/`）を同じ slug に送る（base_version は直前のバージョン）。
+- claude.ai で開いたときのタブ・ホーム画面のアイコンは claude.ai のものになり、ページから変えられない。
+- 2026-12-20 時点のアーティファクトは、Favicon を base64 で埋め込んでいた版のまま（GitHub Pages 化の前）。
+
+## 保存
+- claude.ai アーティファクトで開いたときだけ db 機能（クラウド）を使う。GitHub Pages など claude.ai 以外では `claude.use("db")` が使えないので localStorage のみ。
 - アーティファクトの db 機能を使用（rules：read view / write owner）。
 - 試合記録：`matches/<id>`（1試合1ドキュメント）
   - `{id, date, players:[{name, icon, color}], kicks:[[bool]], sd:[[bool]], scores:[n], winner:index, sudden:bool}`
