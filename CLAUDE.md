@@ -29,6 +29,8 @@
 ## 保存
 - GitHub Pages では Google スプレッドシート（GAS）に保存して、どの端末でも同じ記録を見られるようにする。
   - コードは `gas/Code.gs`。スプレッドシートに貼ってウェブアプリ（実行：自分／アクセス：全員）として公開し、`…/exec` の URL を index.html の `GAS_URL` に入れる。空ならこの端末だけに保存。
+  - スプレッドシート「PK対決の記録」：https://docs.google.com/spreadsheets/d/1rwr1EN3LACMmadJSvEyG8Zb6eQ_JBVUA40068_HRrQY/edit
+  - GAS は `@OnlyCurrentDoc`（このスプレッドシートだけ）。コードを変えたら Apps Script で「デプロイを管理」→ 編集 → 新しいバージョン（URL を変えないため）。
   - 合言葉なし（2026-12-20 ユーザー決定：家の中でしか使わないので不要）。URL を知っていれば誰でも読み書きできる。
   - シート「試合」に1試合1行（id・日時・対戦・スコア・勝者・サドンデス・data）。アプリが使うのは data 列（JSON）だけ。行を消すとアプリからも消える。
   - 送れなかった操作は `pk.queue` に溜めて、次につながったときに送る。

@@ -184,7 +184,7 @@ const SLOT_COLORS=['#6b8cff','#f2b84b','#e879a8'];
 const STAT_COLORS=['#6b8cff','#f2b84b','#e879a8','#4fd1c5','#b28cff','#9aa3ab'];
 const LS={setup:'pk.setup',hist:'pk.history',cur:'pk.current',queue:'pk.queue',migrated:'pk.migrated'};
 // スプレッドシート（gas/Code.gs をウェブアプリとして公開した …/exec の URL）。空ならこの端末だけに保存
-const GAS_URL='';
+const GAS_URL='https://script.google.com/macros/s/AKfycbwJbPD5gBhZV3w4TLRakqf4FCI9Oib2DjpwmtMbQzJUn0NScje9PdfEfCA3A9a4GwFekw/exec';
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
