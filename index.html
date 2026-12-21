@@ -825,7 +825,7 @@ function sample(){
     const shots=[], fav=[[0,3,6,6,3,7],[2,5,8,8,5,1],[6,8,7,6,8,3]];
     for(let t=0;t<200;t++){d=derive(n,goals); if(d.winner!==null) break; const ok=Math.random()<ps[d.kicker].p; goals.push(ok);
       const f=fav[ps[d.kicker].ri], z=Math.random()<.65?f[Math.floor(Math.random()*f.length)]:Math.floor(Math.random()*9);
-      const sv=!ok&&Math.random()<.55; shots.push({k:d.kicker,g:d.keeper,z:ok||sv?z:9+Math.floor(Math.random()*3),r:ok?'g':sv?'s':'m'})}
+      const sv=!ok&&Math.random()<.55; shots.push({k:d.kicker,g:d.keeper,z:ok?z:sv?12:9+Math.floor(Math.random()*3),r:ok?'g':sv?'s':'m'})}
     const dt=new Date(now-Math.floor(Math.random()*50)*864e5); dt.setHours(16+Math.floor(Math.random()*3),Math.floor(Math.random()*60));
     addRec({id:'s'+k+Math.random().toString(36).slice(2,6),date:dt.toISOString(),players:ps.map(p=>({name:p.name,icon:p.icon,color:SLOT_COLORS[p.ri]})),
       kicks:d.reg,sd:d.sd,scores:d.total,winner:d.winner,sudden:d.phase==='sudden',shots});
