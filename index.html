@@ -81,11 +81,9 @@ nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;b
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .legend i.g{background:var(--green)}.legend i.m{background:var(--red)}
 .legend i.s{border:2px solid var(--red);background:rgba(229,88,93,.35)}
-.goal.pick.save .frame{border-color:var(--red)}
-.goal.pick.save .cell:active{background:rgba(229,88,93,.35)}
 .goal .cell .sv{font-size:11px;color:var(--red);font-weight:700}
-.kmode{margin-bottom:12px}
-.kmode button.on.sv{background:var(--red);color:#fff}
+.savebtn{display:block;width:100%;margin-top:14px;min-height:52px;border:1px solid var(--red);background:transparent;color:var(--red);border-radius:14px;font-size:16px;font-weight:800}
+.savebtn:active{background:rgba(229,88,93,.15)}
 .sq i.last{animation:pop .3s}
 .sq b{font-size:10px;color:var(--red);font-weight:800;margin:0 2px}
 @keyframes pop{from{transform:scale(1.5)}to{transform:scale(1)}}
@@ -250,7 +248,7 @@ let tab='match', statView='list';
 let calMonth=new Date(); calMonth.setDate(1); calMonth.setHours(0,0,0,0);
 let calSel=dayKey(new Date());
 let lastKickFlash=false;
-let game='pk', courseWho=null, courseRole='k', saveMode=false;
+let game='pk', courseWho=null, courseRole='k';
 // 0〜8：ゴールの中（蹴る人から見て 左上→右下）、9：上に外れ、10：左に外れ、11：右に外れ
 const ZONE=['左上','真ん中の上','右上','左','真ん中','右','左下','真ん中の下','右下','上に外れ','左に外れ','右に外れ'];
 
@@ -425,17 +423,14 @@ function kick(g,z,r){
   }
   store(LS.cur,current); render();
 }
-// 枠の中＝ゴール（「キーパーが止めた」を選んでいるときはセーブ）、枠の外＝外れ
-function pickZone(z){
-  if(z>=9) kick(false,z,'m'); else if(saveMode) kick(false,z,'s'); else kick(true,z,'g');
-  if(saveMode){saveMode=false;render()}
-}
-function setSaveMode(v){saveMode=v;render()}
+// 枠の中＝ゴール、枠の外＝外れ、「キーパーが止めた」ボタン＝セーブ（場所は記録しない：z=12）
+function pickZone(z){ if(z>=9) kick(false,z,'m'); else kick(true,z,'g') }
+function saveKick(){ kick(false,12,'s') }
 // 人ごとの結果の並び（'g' ゴール / 's' 止められた / 'm' 外れ）
 function kindsOf(n,shots){const k=Array.from({length:n},()=>[]);for(const x of shots||[]) if(k[x.k]) k[x.k].push(x.r);return k}
 function goalHTML(pick,cell,out){
   const O=(z,c,t)=>pick?`<button class="out ${c}" onclick="pickZone(${z})">${t}</button>`:`<div class="out ${c}">${out(z,t)}</div>`;
-  return `<div class="goal ${pick?'pick':''} ${pick&&saveMode?'save':''}">${O(9,'t','上に外れ')}${O(10,'l','左に<br>外れ')}
+  return `<div class="goal ${pick?'pick':''}">${O(9,'t','上に外れ')}${O(10,'l','左に<br>外れ')}
     <div class="frame">${[0,1,2,3,4,5,6,7,8].map(z=>pick?`<button class="cell" aria-label="${ZONE[z]}" onclick="pickZone(${z})"></button>`:`<div class="cell" ${cell(z).style||''}>${cell(z).html}</div>`).join('')}</div>
     ${O(11,'r','右に<br>外れ')}</div>`;
 }
@@ -594,9 +589,9 @@ function renderPlay(){
     const k=P[d.kicker], g=P[d.keeper];
     h+=`<div class="turn"><div class="who">${av(k.name,k.color,true)}${esc(k.name)}</div><span class="cap">キーパー ${esc(g.name)}</span></div>
     <div class="card">
-      <div class="seg kmode"><button class="${saveMode?'':'on'}" onclick="setSaveMode(false)">ゴール</button><button class="${saveMode?'on sv':''}" onclick="setSaveMode(true)">キーパーが止めた</button></div>
       ${goalHTML(true)}
-      <p class="cap hint">${saveMode?'止められた場所をタップ':'決まった場所をタップ　・　外れは枠の外'}</p>
+      <button class="savebtn" onclick="saveKick()">キーパーが止めた</button>
+      <p class="cap hint">決まった場所をタップ　・　外れは枠の外</p>
     </div>`;
   }
   return h+`<div class="foot">
@@ -709,7 +704,7 @@ function renderCourse(){
   <div class="seg"><button class="${kr?'on':''}" onclick="courseRole='k';render()">蹴ったとき</button><button class="${!kr?'on':''}" onclick="courseRole='g';render()">キーパーのとき</button></div>
   <div class="card"><div class="ttl">${esc(courseWho)}　${kr?'蹴ったコース':'蹴られたコース'}<span class="cap">${mine.length}本</span></div>
     ${goalHTML(false,cell,out)}
-    <p class="cap hint">${kr?'数字は決まった本数、「止」は止められた本数、外は外れ':'数字は決められた本数、「止」は止めた本数、外は相手の外れ'}　・　蹴る人から見た向き</p>
+    <p class="cap hint">${kr?'枠の中は決まった本数、外は外れ':'枠の中は決められた本数、外は相手の外れ'}　・　蹴る人から見た向き</p>
     <div class="tot"><div><b style="color:${kr?'var(--green)':'var(--red)'}">${nG}</b><span class="cap">${kr?'ゴール':'決められた'}</span></div><div><b style="color:${kr?'var(--red)':'var(--green)'}">${nS}</b><span class="cap">${kr?'止められた':'止めた'}</span></div><div><b style="color:var(--sub)">${nM}</b><span class="cap">外れ</span></div></div>
   </div>
   ${top!==undefined?`<div class="card"><div class="ttl">${courseRole==='k'?'いちばん決めているコース':'いちばん決められているコース'}</div><div style="font-size:22px;font-weight:800">${ZONE[top]}<span class="cap" style="margin-left:10px">${cnt(top).length}本 / ${mine.length}本</span></div></div>`:''}`;
