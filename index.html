@@ -75,6 +75,17 @@ nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;b
 .sq i{width:22px;height:22px;border-radius:6px;background:var(--card2);border:1px solid var(--line)}
 .sq i.g{background:var(--green);border-color:var(--green)}
 .sq i.m{background:var(--red);border-color:var(--red)}
+.sq i.s{background:transparent;border:2px solid var(--red);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 20px rgba(229,88,93,.35)}
+.legend{display:flex;gap:14px;justify-content:center;margin-top:10px}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend i.g{background:var(--green)}.legend i.m{background:var(--red)}
+.legend i.s{border:2px solid var(--red);background:rgba(229,88,93,.35)}
+.goal.pick.save .frame{border-color:var(--red)}
+.goal.pick.save .cell:active{background:rgba(229,88,93,.35)}
+.goal .cell .sv{font-size:11px;color:var(--red);font-weight:700}
+.kmode{margin-bottom:12px}
+.kmode button.on.sv{background:var(--red);color:#fff}
 .sq i.last{animation:pop .3s}
 .sq b{font-size:10px;color:var(--red);font-weight:800;margin:0 2px}
 @keyframes pop{from{transform:scale(1.5)}to{transform:scale(1)}}
@@ -239,7 +250,7 @@ let tab='match', statView='list';
 let calMonth=new Date(); calMonth.setDate(1); calMonth.setHours(0,0,0,0);
 let calSel=dayKey(new Date());
 let lastKickFlash=false;
-let game='pk', courseWho=null, courseRole='k';
+let game='pk', courseWho=null, courseRole='k', saveMode=false;
 // 0〜8：ゴールの中（蹴る人から見て 左上→右下）、9：上に外れ、10：左に外れ、11：右に外れ
 const ZONE=['左上','真ん中の上','右上','左','真ん中','右','左下','真ん中の下','右下','上に外れ','左に外れ','右に外れ'];
 
@@ -414,11 +425,17 @@ function kick(g,z,r){
   }
   store(LS.cur,current); render();
 }
-// 枠の中＝ゴール、枠の外＝失敗（セーブも含む）
-function pickZone(z){ if(z>=9) kick(false,z,'m'); else kick(true,z,'g') }
+// 枠の中＝ゴール（「キーパーが止めた」を選んでいるときはセーブ）、枠の外＝外れ
+function pickZone(z){
+  if(z>=9) kick(false,z,'m'); else if(saveMode) kick(false,z,'s'); else kick(true,z,'g');
+  if(saveMode){saveMode=false;render()}
+}
+function setSaveMode(v){saveMode=v;render()}
+// 人ごとの結果の並び（'g' ゴール / 's' 止められた / 'm' 外れ）
+function kindsOf(n,shots){const k=Array.from({length:n},()=>[]);for(const x of shots||[]) if(k[x.k]) k[x.k].push(x.r);return k}
 function goalHTML(pick,cell,out){
   const O=(z,c,t)=>pick?`<button class="out ${c}" onclick="pickZone(${z})">${t}</button>`:`<div class="out ${c}">${out(z,t)}</div>`;
-  return `<div class="goal ${pick?'pick':''}">${O(9,'t','上に外れ')}${O(10,'l','左に<br>外れ')}
+  return `<div class="goal ${pick?'pick':''} ${pick&&saveMode?'save':''}">${O(9,'t','上に外れ')}${O(10,'l','左に<br>外れ')}
     <div class="frame">${[0,1,2,3,4,5,6,7,8].map(z=>pick?`<button class="cell" aria-label="${ZONE[z]}" onclick="pickZone(${z})"></button>`:`<div class="cell" ${cell(z).style||''}>${cell(z).html}</div>`).join('')}</div>
     ${O(11,'r','右に<br>外れ')}</div>`;
 }
@@ -462,21 +479,23 @@ function pickCombo(k){setup.sel=COMBOS[k].slice();saveSetup();render()}
 function rotateOrder(){setup.sel.push(setup.sel.shift());saveSetup();render()}
 
 /* ---------- 画面：試合中 ---------- */
-function sqHTML(arr,len,isLast){
+function sqHTML(arr,len,isLast,kinds){
   let h='';
   for(let i=0;i<len;i++){
     const v=arr[i], last=isLast&&i===arr.length-1?' last':'';
-    h+= v===undefined?'<i></i>':`<i class="${v?'g':'m'}${last}"></i>`;
+    h+= v===undefined?'<i></i>':`<i class="${v?'g':(kinds&&kinds[i]==='s'?'s':'m')}${last}"></i>`;
   }
   return h;
 }
-function boardHTML(players,d,lastP){
+function boardHTML(players,d,lastP,shots){
+  const K=kindsOf(players.length,shots);
   return players.map((p,i)=>{
+    const kr=K[i].slice(0,d.reg[i].length), ks=K[i].slice(d.reg[i].length);
     const lastIsSd=lastP&&lastP.sd, lastIsMe=lastP&&lastP.p===i;
     const out=d.phase==='sudden'&&!d.active.includes(i)&&d.winner!==i;
     return `<div class="prow ${d.kicker===i||d.winner===i?'now':''} ${out?'out':''}">
       <div class="nm">${av(p.name,p.color)}${esc(p.name)}</div>
-      <div class="sq">${sqHTML(d.reg[i],5,lastIsMe&&!lastIsSd)}${d.sd[i].length||d.phase==='sudden'?`<b>SD</b>${sqHTML(d.sd[i],d.sd[i].length,lastIsMe&&lastIsSd)}`:''}</div>
+      <div class="sq">${sqHTML(d.reg[i],5,lastIsMe&&!lastIsSd,kr)}${d.sd[i].length||d.phase==='sudden'?`<b>SD</b>${sqHTML(d.sd[i],d.sd[i].length,lastIsMe&&lastIsSd,ks)}`:''}</div>
       <div class="sc num">${d.total[i]}</div>
     </div>`}).join('');
 }
@@ -570,13 +589,14 @@ function renderPlay(){
   const n=current.players.length, d=derive(n,current.goals), P=current.players;
   const lp=lastKickFlash?lastKicker(n,current.goals):null; lastKickFlash=false;
   const status=d.winner!==null?'試合終了':d.phase==='sudden'?`<span style="color:var(--red)">サドンデス ${d.sdRound}巡目</span>`:`${d.kickNo}本目 / 5本`;
-  let h=`<div class="card"><div class="ttl">${P.map(p=>esc(p.name)).join(' vs ')}<span class="cap">${status}</span></div>${boardHTML(P,d,lp)}</div>`;
+  let h=`<div class="card"><div class="ttl">${P.map(p=>esc(p.name)).join(' vs ')}<span class="cap">${status}</span></div>${boardHTML(P,d,lp,current.shots)}<div class="legend cap"><span><i class="g"></i>ゴール</span><span><i class="s"></i>止められた</span><span><i class="m"></i>外れ</span></div></div>`;
   if(d.winner===null){
     const k=P[d.kicker], g=P[d.keeper];
     h+=`<div class="turn"><div class="who">${av(k.name,k.color,true)}${esc(k.name)}</div><span class="cap">キーパー ${esc(g.name)}</span></div>
     <div class="card">
+      <div class="seg kmode"><button class="${saveMode?'':'on'}" onclick="setSaveMode(false)">ゴール</button><button class="${saveMode?'on sv':''}" onclick="setSaveMode(true)">キーパーが止めた</button></div>
       ${goalHTML(true)}
-      <p class="cap hint">決まった場所をタップ　・　失敗は枠の外</p>
+      <p class="cap hint">${saveMode?'止められた場所をタップ':'決まった場所をタップ　・　外れは枠の外'}</p>
     </div>`;
   }
   return h+`<div class="foot">
@@ -625,6 +645,7 @@ function aggregate(list){
       s.games++; if(r.winner===i) s.wins++; s.res.push(r.winner===i);
       const ks=[...((r.type==='so'?r.pts:r.kicks)[i]||[]),...((r.sd&&r.sd[i])||[])];
       s.goals+=ks.filter(Boolean).length; s.kicks+=ks.length;
+      if(r.type!=='so'){s.saves=(s.saves||0)+(r.shots||[]).filter(x=>x.g===i&&x.r==='s').length; s.blocked=(s.blocked||0)+(r.shots||[]).filter(x=>x.k===i&&x.r==='s').length;}
       if(r.type==='so') s.points+=r.pts[i].reduce((a,b)=>a+b,0); // 平均は5本の合計で比べる（サドンデスは入れない）
     });
   }
@@ -674,19 +695,22 @@ function renderCourse(){
   const names=MEMBERS.filter(n=>all.some(s=>s.k===n||s.g===n));
   if(!names.includes(courseWho)) courseWho=names[0];
   const mine=all.filter(s=>(courseRole==='k'?s.k:s.g)===courseWho);
-  const cnt=z=>mine.filter(s=>s.z===z), max=Math.max(1,...[0,1,2,3,4,5,6,7,8].map(z=>cnt(z).length));
-  const nG=mine.filter(s=>s.z<9).length, nM=mine.length-nG;
-  const col=courseRole==='k'?'92,201,143':'229,88,93';
-  const cell=z=>{const n=cnt(z).length;
-    return {style:n?`style="background:rgba(${col},${(.12+.5*n/max).toFixed(2)})"`:'',html:n?`<b>${n}</b>`:''}};
-  const out=(z,t)=>`<div>${t}${cnt(z).length?`<b>${cnt(z).length}</b>`:''}</div>`;
+  const isG=x=>x.r?x.r==='g':x.z<9;
+  const cnt=z=>mine.filter(s=>s.z===z&&isG(s)), sv=z=>mine.filter(s=>s.z===z&&s.r==='s').length;
+  const max=Math.max(1,...[0,1,2,3,4,5,6,7,8].map(z=>cnt(z).length));
+  const nG=mine.filter(isG).length, nS=mine.filter(s=>s.r==='s').length, nM=mine.length-nG-nS;
+  const kr=courseRole==='k';
+  const col=kr?'92,201,143':'229,88,93';
+  const cell=z=>{const n=cnt(z).length, v=sv(z);
+    return {style:n?`style="background:rgba(${col},${(.12+.5*n/max).toFixed(2)})"`:'',html:`${n?`<b>${n}</b>`:''}${v?`<span class="sv">止${v}</span>`:''}`}};
+  const out=(z,t)=>`<div>${t}${mine.filter(s=>s.z===z).length?`<b>${mine.filter(s=>s.z===z).length}</b>`:''}</div>`;
   const top=[0,1,2,3,4,5,6,7,8].filter(z=>cnt(z).length).sort((a,b)=>cnt(b).length-cnt(a).length)[0];
   return `<div class="chips">${names.map(n=>`<button class="${n===courseWho?'on':''}" onclick="courseWho='${esc(n)}';render()">${esc(n)}</button>`).join('')}</div>
-  <div class="seg"><button class="${courseRole==='k'?'on':''}" onclick="courseRole='k';render()">蹴ったとき</button><button class="${courseRole==='g'?'on':''}" onclick="courseRole='g';render()">キーパーのとき</button></div>
-  <div class="card"><div class="ttl">${esc(courseWho)}　${courseRole==='k'?'蹴ったコース':'蹴られたコース'}<span class="cap">${mine.length}本</span></div>
+  <div class="seg"><button class="${kr?'on':''}" onclick="courseRole='k';render()">蹴ったとき</button><button class="${!kr?'on':''}" onclick="courseRole='g';render()">キーパーのとき</button></div>
+  <div class="card"><div class="ttl">${esc(courseWho)}　${kr?'蹴ったコース':'蹴られたコース'}<span class="cap">${mine.length}本</span></div>
     ${goalHTML(false,cell,out)}
-    <p class="cap hint">${courseRole==='k'?'枠の中は決まった本数、外は失敗':'枠の中は決められた本数、外は防いだ本数'}　・　蹴る人から見た向き</p>
-    <div class="tot"><div><b style="color:${courseRole==='k'?'var(--green)':'var(--red)'}">${nG}</b><span class="cap">${courseRole==='k'?'ゴール':'決められた'}</span></div><div><b style="color:${courseRole==='k'?'var(--red)':'var(--green)'}">${nM}</b><span class="cap">${courseRole==='k'?'失敗':'防いだ'}</span></div></div>
+    <p class="cap hint">${kr?'数字は決まった本数、「止」は止められた本数、外は外れ':'数字は決められた本数、「止」は止めた本数、外は相手の外れ'}　・　蹴る人から見た向き</p>
+    <div class="tot"><div><b style="color:${kr?'var(--green)':'var(--red)'}">${nG}</b><span class="cap">${kr?'ゴール':'決められた'}</span></div><div><b style="color:${kr?'var(--red)':'var(--green)'}">${nS}</b><span class="cap">${kr?'止められた':'止めた'}</span></div><div><b style="color:var(--sub)">${nM}</b><span class="cap">外れ</span></div></div>
   </div>
   ${top!==undefined?`<div class="card"><div class="ttl">${courseRole==='k'?'いちばん決めているコース':'いちばん決められているコース'}</div><div style="font-size:22px;font-weight:800">${ZONE[top]}<span class="cap" style="margin-left:10px">${cnt(top).length}本 / ${mine.length}本</span></div></div>`:''}`;
 }
@@ -723,7 +747,7 @@ function renderList(cs){
     return `<div class="card pc"><div class="top">${av(s.name,colorOf(s.name))}${esc(s.name)}</div>
       <div class="val num">${s.wins}<small>勝 ${s.games-s.wins}敗</small></div>
       <div class="strk">${s.res.slice(-8).map(w=>`<i class="${w?'w':'l'}"></i>`).join('')}</div>
-      <div class="cap">勝率 <span class="num">${wr}%</span> · 直近${Math.min(8,s.res.length)}試合</div></div>`}).join('')}</div>`;
+      <div class="cap">勝率 <span class="num">${wr}%</span> · 直近${Math.min(8,s.res.length)}試合</div>${game!=='so'?`<div class="cap">キーパーで止めた <span class="num">${s.saves||0}</span>本</div>`:''}</div>`}).join('')}</div>`;
   if(card==='all'&&cs.length>1){
     h+=`<div class="card"><div class="ttl">対戦カード別</div>`+cs.map((c,ci)=>{
       const ms=list.filter(r=>keyOf(r)===c.key);
@@ -806,7 +830,7 @@ function sample(){
     const shots=[], fav=[[0,3,6,6,3,7],[2,5,8,8,5,1],[6,8,7,6,8,3]];
     for(let t=0;t<200;t++){d=derive(n,goals); if(d.winner!==null) break; const ok=Math.random()<ps[d.kicker].p; goals.push(ok);
       const f=fav[ps[d.kicker].ri], z=Math.random()<.65?f[Math.floor(Math.random()*f.length)]:Math.floor(Math.random()*9);
-      shots.push({k:d.kicker,g:d.keeper,z:ok?z:9+Math.floor(Math.random()*3),r:ok?'g':'m'})}
+      const sv=!ok&&Math.random()<.55; shots.push({k:d.kicker,g:d.keeper,z:ok||sv?z:9+Math.floor(Math.random()*3),r:ok?'g':sv?'s':'m'})}
     const dt=new Date(now-Math.floor(Math.random()*50)*864e5); dt.setHours(16+Math.floor(Math.random()*3),Math.floor(Math.random()*60));
     addRec({id:'s'+k+Math.random().toString(36).slice(2,6),date:dt.toISOString(),players:ps.map(p=>({name:p.name,icon:p.icon,color:SLOT_COLORS[p.ri]})),
       kicks:d.reg,sd:d.sd,scores:d.total,winner:d.winner,sudden:d.phase==='sudden',shots});
