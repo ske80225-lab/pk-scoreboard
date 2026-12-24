@@ -24,7 +24,7 @@
 - https://claude.ai/artifact/VUUehEHNNgJC5qAgUAaCEL（slug `e696010d-fc8d-4076-be8d-5195ad34fe69`、本人のみ）
 - デプロイ：`publish_files` で `index.html` と、参照しているファイル（`thumb.png`・`favicon.ico`・`apple-touch-icon.png`・`site.webmanifest`・`icons/`）を同じ slug に送る（base_version は直前のバージョン）。
 - claude.ai で開いたときのタブ・ホーム画面のアイコンは claude.ai のものになり、ページから変えられない。
-- 2026-12-23 に GitHub Pages と同じ内容（コミット 843eb6b）に更新済み。
+- 2026-12-24 に GitHub Pages と同じ内容（コミット 182a258）に更新済み。
 
 ## 保存
 - GitHub Pages では Google スプレッドシート（GAS）に保存して、どの端末でも同じ記録を見られるようにする。
