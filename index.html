@@ -634,10 +634,10 @@ function renderResult(){
 /* ---------- 成績 ---------- */
 const keyOf=r=>cardKey(r.players.map(p=>p.name));
 function byCard(list){ return card==='all'?list:card==='solo'?list.filter(isSolo):list.filter(r=>keyOf(r)===card) }
-// 履歴にある対戦カード（2人戦→3人戦の順）
+// 履歴にある対戦カード（2人戦→3人戦の順）。今見ている種目だけ（ボタンの番号と setCard の番号をそろえるため）
 function cardsInHistory(){
   const m=new Map();
-  for(const r of history){if(isSolo(r)) continue; const k=keyOf(r); if(!m.has(k)) m.set(k,{key:k,players:[]}); const c=m.get(k);
+  for(const r of history){if(isSolo(r)||(r.type||'pk')!==game) continue; const k=keyOf(r); if(!m.has(k)) m.set(k,{key:k,players:[]}); const c=m.get(k);
     c.players=r.players.map(p=>({name:p.name})).sort((a,b)=>rosterIdx(a.name)-rosterIdx(b.name));}
   return [...m.values()].sort((a,b)=>a.players.length-b.players.length||a.players.map(p=>rosterIdx(p.name)).join().localeCompare(b.players.map(p=>rosterIdx(p.name)).join()));
 }
@@ -696,10 +696,11 @@ function renderStatsBody(){
   if(statView==='course') h+=game==='so'?renderCourseSO():renderCourse();
   return h;
 }
-function renderCourse(){
+// day=true：カレンダーで選んだ日の試合だけ
+function renderCourse(list=byCard(history),day=false){
   const all=[];
-  for(const r of byCard(history)) for(const s of (r.shots||[])) if(r.players[s.k]&&r.players[s.g]) all.push({k:r.players[s.k].name,g:r.players[s.g].name,z:s.z,r:s.r});
-  if(!all.length) return `<div class="card empty">コースを記録した試合はまだありません</div>`;
+  for(const r of list) for(const s of (r.shots||[])) if(r.players[s.k]&&r.players[s.g]) all.push({k:r.players[s.k].name,g:r.players[s.g].name,z:s.z,r:s.r});
+  if(!all.length) return `<div class="card empty">${day?'この日の試合にはコースの記録がありません':'コースを記録した試合はまだありません'}</div>`;
   const names=MEMBERS.filter(n=>all.some(s=>s.k===n||s.g===n));
   if(!names.includes(courseWho)) courseWho=names[0];
   const mine=all.filter(s=>(courseRole==='k'?s.k:s.g)===courseWho);
@@ -717,14 +718,13 @@ function renderCourse(){
   <div class="seg"><button class="${kr?'on':''}" onclick="courseRole='k';render()">蹴ったとき</button><button class="${!kr?'on':''}" onclick="courseRole='g';render()">キーパーのとき</button></div>
   <div class="card"><div class="ttl">${esc(courseWho)}　${kr?'蹴ったコース':'蹴られたコース'}<span class="cap">${mine.length}本</span></div>
     ${goalHTML(false,cell,out)}
-    <p class="cap hint">${kr?'枠の中は決まった本数、外は外れ':'枠の中は決められた本数、外は相手の外れ'}　・　蹴る人から見た向き</p>
     <div class="tot"><div><b style="color:${kr?'var(--green)':'var(--red)'}">${nG}</b><span class="cap">${kr?'ゴール':'決められた'}</span></div><div><b style="color:${kr?'var(--red)':'var(--green)'}">${nS}</b><span class="cap">${kr?'止められた':'止めた'}</span></div><div><b style="color:var(--sub)">${nM}</b><span class="cap">外れ</span></div></div>
   </div>
   ${top!==undefined?`<div class="card"><div class="ttl">${courseRole==='k'?'いちばん決めているコース':'いちばん決められているコース'}</div><div style="font-size:22px;font-weight:800">${ZONE[top]}<span class="cap" style="margin-left:10px">${cnt(top).length}本 / ${mine.length}本</span></div></div>`:''}`;
 }
-function renderCourseSO(){
+function renderCourseSO(list=byCard(history)){
   const all=[];
-  for(const r of byCard(history)) for(const s of (r.shots||[])) if(r.players[s.k]) all.push({k:r.players[s.k].name,z:s.z});
+  for(const r of list) for(const s of (r.shots||[])) if(r.players[s.k]) all.push({k:r.players[s.k].name,z:s.z});
   if(!all.length) return `<div class="card empty">まだ試合の記録がありません</div>`;
   const names=MEMBERS.filter(n=>all.some(s=>s.k===n));
   if(!names.includes(courseWho)) courseWho=names[0];
@@ -737,7 +737,6 @@ function renderCourseSO(){
     <div class="goal">${O(9,'t','上に外れ')}${O(10,'l','左に<br>外れ')}
       <div class="frame so">${[0,1,2,3].map(z=>`<div class="cell" ${cnt(z)?`style="background:rgba(92,201,143,${(.12+.5*cnt(z)/max).toFixed(2)})"`:''}><span>${SO_PT[z]}pt</span>${cnt(z)?`<b>${cnt(z)}</b>`:''}</div>`).join('')}</div>
       ${O(11,'r','右に<br>外れ')}</div>
-    <p class="cap hint">数字は当たった本数　・　蹴る人から見た向き</p>
     <div class="tot"><div><b style="color:var(--green)">${hits.length}</b><span class="cap">当たり</span></div><div><b style="color:var(--red)">${mine.length-hits.length}</b><span class="cap">外れ</span></div><div><b>${mine.length?(sum/mine.length).toFixed(1):'0.0'}</b><span class="cap">1本の平均pt</span></div></div>
   </div>
   ${top!==undefined?`<div class="card"><div class="ttl">いちばん当たる的</div><div style="font-size:22px;font-weight:800">${['左上','右上','左下','右下'][top]}（${SO_PT[top]}pt）<span class="cap" style="margin-left:10px">${cnt(top)}本 / ${mine.length}本</span></div></div>`:''}`;
@@ -800,7 +799,8 @@ function renderCal(){
     <div class="cal">${cells}</div>
     <div class="legend">${monthCount||soloCount?champ.map(([n,v])=>`<span><i style="background:${colorOf(n)}"></i>${esc(n)} <span class="num">${v}</span>勝</span>`).join('')+`<span class="cap">${[monthCount?monthCount+'試合':'',soloCount?`1人 ${soloCount}回`:''].filter(Boolean).join(' · ')}</span>`:'<span class="cap">この月の試合はありません</span>'}</div>
   </div>
-  <div class="card"><div class="ttl">${sm}月${sd}日</div>${sel.length?sel.slice().reverse().map(matchRow).join(''):'<div class="cap">この日の試合はありません</div>'}</div>`;
+  <div class="card"><div class="ttl">${sm}月${sd}日</div>${sel.length?sel.slice().reverse().map(matchRow).join(''):'<div class="cap">この日の試合はありません</div>'}</div>
+  ${sel.length?`<div class="ttl" style="margin:22px 4px 12px">${sm}月${sd}日の分析</div>${game==='so'?renderCourseSO(sel):renderCourse(sel,true)}`:''}`;
 }
 function pt(c,r,a){return [c+r*Math.cos(a),c+r*Math.sin(a)]}
 // ドーナツ型の円グラフ
@@ -870,7 +870,7 @@ function sample(){
 function renderSettings(){
   const n=queue.length, wait=n?`（未送信 ${n}件）`:'';
   const t={local:'この端末に保存しています',loading:'読み込み中…',
-    ok:mode==='gas'?'スプレッドシートに保存しています（どの端末でも同じ記録）'+wait:'クラウドに保存しています（スマホとパソコンで共有）',
+    ok:mode==='gas'?(n?`未送信 ${n}件`:''):'クラウドに保存しています（スマホとパソコンで共有）',
     error:'クラウドにつながりません。この端末に保存中です',
     offline:'スプレッドシートにつながりません。この端末に保存して、あとで送ります'+wait}[syncState];
   const keyUI=mode!=='gas'?'':`<div class="dlgrow" style="margin:4px 0 10px"><button class="outline" onclick="gasSync()">最新にする</button></div>`;
@@ -878,7 +878,7 @@ function renderSettings(){
     ${MEMBERS.map((n,i)=>`<div class="mem">${av(n,SLOT_COLORS[i],true)}<b>${esc(n)}</b></div>`).join('')}
   </div>
   <div class="card"><div class="ttl">記録</div>
-    <p class="cap" style="margin:0 0 6px">${t}</p>${keyUI}
+    ${t?`<p class="cap" style="margin:0 0 6px">${t}</p>`:''}${keyUI}
     <button class="danger" onclick="clearAll()">記録を全部消す</button>
   </div>`;
 }
