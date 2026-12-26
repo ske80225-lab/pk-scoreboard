@@ -198,6 +198,11 @@ nav button.on::before{content:"";position:absolute;top:0;width:28px;height:3px;b
 .legend .num{font-weight:700}
 .piew{display:flex;justify-content:center}
 .piew svg{width:200px;height:200px}
+.wrs{display:flex;justify-content:center;gap:12px;text-align:center}
+.wrs>div{flex:1;min-width:0;max-width:120px}
+.wrs svg{display:block;width:100%;height:auto}
+.wrs .legend{justify-content:center;margin-top:10px}
+.wrs .cap{margin-top:2px;white-space:nowrap}
 .gr{display:flex;align-items:center;gap:12px;padding:9px 0}
 .gr .nm{width:76px;flex:none;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
 .gr .bar{flex:1;height:8px;border-radius:8px;background:var(--card2);overflow:hidden}
@@ -821,7 +826,8 @@ function pieSVG(data,size,center){
     }
   }
   s+=`<circle cx="${c}" cy="${c}" r="${ri}" fill="#16191c"/>`;
-  if(center) s+=`<text x="${c}" y="${c-4}" text-anchor="middle" font-size="30" font-weight="700" fill="#e9ecef" font-family="Roboto Mono,monospace">${center[0]}</text><text x="${c}" y="${c+20}" text-anchor="middle" font-size="12" fill="#8b9197">${center[1]}</text>`;
+  if(center&&!center[1]) s+=`<text x="${c}" y="${c+10}" text-anchor="middle" font-size="30" font-weight="700" fill="#e9ecef" font-family="Roboto Mono,monospace">${center[0]}</text>`;
+  else if(center) s+=`<text x="${c}" y="${c-4}" text-anchor="middle" font-size="30" font-weight="700" fill="#e9ecef" font-family="Roboto Mono,monospace">${center[0]}</text><text x="${c}" y="${c+20}" text-anchor="middle" font-size="12" fill="#8b9197">${center[1]}</text>`;
   return s+'</svg>';
 }
 // 本数を％に（四捨五入のずれを直して、合計をちょうど100にする）
@@ -848,6 +854,13 @@ function renderPie(){
     <div class="ttl">勝利数の割合<span class="cap">${list.length}試合</span></div>
     <div class="piew">${pieSVG(data,200,[list.length,'試合'])}</div>
     <div class="legend">${data.map(d=>`<span><i style="background:${d.color}"></i>${esc(d.name)} <span class="num">${d.v}</span><span class="cap">(${Math.round(d.v/list.length*100)}%)</span></span>`).join('')}</div>
+  </div>
+  <div class="card">
+    <div class="ttl">勝率</div>
+    <div class="wrs">${ag.slice().sort((a,b)=>b.wins/b.games-a.wins/a.games||b.wins-a.wins).map(s=>`<div>
+      ${pieSVG([{v:s.wins,color:colorOf(s.name)},{v:s.games-s.wins,color:'#2a2f34'}],140,[Math.round(s.wins/s.games*100)+'%'])}
+      <div class="legend"><span><i style="background:${colorOf(s.name)}"></i>${esc(s.name)}</span></div>
+      <div class="cap"><span class="num">${s.wins}</span>勝 / <span class="num">${s.games}</span>試合</div></div>`).join('')}</div>
   </div>`}
   ${game==='so'?(()=>{const mx=Math.max(1,...ag.map(s=>s.points/s.games));
     return `<div class="card"><div class="ttl">1試合の平均ポイント<span class="cap">5本の合計</span></div>${ag.map(s=>{const a=s.points/s.games;
