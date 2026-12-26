@@ -720,6 +720,8 @@ function renderCourse(list=byCard(history),day=false){
     ${goalHTML(false,cell,out)}
     <div class="tot"><div><b style="color:${kr?'var(--green)':'var(--red)'}">${nG}</b><span class="cap">${kr?'ゴール':'決められた'}</span></div><div><b style="color:${kr?'var(--red)':'var(--green)'}">${nS}</b><span class="cap">${kr?'止められた':'止めた'}</span></div><div><b style="color:var(--sub)">${nM}</b><span class="cap">外れ</span></div></div>
   </div>
+  ${mine.length?ratePie(kr?[{name:'ゴール',v:nG,color:'#5cc98f',main:true},{name:'止められた',v:nS,color:'#e5585d'},{name:'外れ',v:nM,color:'#8b9197'}]
+    :[{name:'止めた',v:nS,color:'#5cc98f',main:true},{name:'決められた',v:nG,color:'#e5585d'},{name:'外れ',v:nM,color:'#8b9197'}],kr?'ゴール':'止めた'):''}
   ${top!==undefined?`<div class="card"><div class="ttl">${courseRole==='k'?'いちばん決めているコース':'いちばん決められているコース'}</div><div style="font-size:22px;font-weight:800">${ZONE[top]}<span class="cap" style="margin-left:10px">${cnt(top).length}本 / ${mine.length}本</span></div></div>`:''}`;
 }
 function renderCourseSO(list=byCard(history)){
@@ -739,6 +741,7 @@ function renderCourseSO(list=byCard(history)){
       ${O(11,'r','右に<br>外れ')}</div>
     <div class="tot"><div><b style="color:var(--green)">${hits.length}</b><span class="cap">当たり</span></div><div><b style="color:var(--red)">${mine.length-hits.length}</b><span class="cap">外れ</span></div><div><b>${mine.length?(sum/mine.length).toFixed(1):'0.0'}</b><span class="cap">1本の平均pt</span></div></div>
   </div>
+  ${mine.length?ratePie([{name:'3pt',v:cnt(1),color:'#5cc98f',main:true},{name:'2pt',v:cnt(0),color:'#3f9468',main:true},{name:'1pt',v:cnt(2)+cnt(3),color:'#2b6448',main:true},{name:'外れ',v:mine.length-hits.length,color:'#e5585d'}],'当たり'):''}
   ${top!==undefined?`<div class="card"><div class="ttl">いちばん当たる的</div><div style="font-size:22px;font-weight:800">${['左上','右上','左下','右下'][top]}（${SO_PT[top]}pt）<span class="cap" style="margin-left:10px">${cnt(top)}本 / ${mine.length}本</span></div></div>`:''}`;
 }
 function renderList(cs){
@@ -820,6 +823,22 @@ function pieSVG(data,size,center){
   s+=`<circle cx="${c}" cy="${c}" r="${ri}" fill="#16191c"/>`;
   if(center) s+=`<text x="${c}" y="${c-4}" text-anchor="middle" font-size="30" font-weight="700" fill="#e9ecef" font-family="Roboto Mono,monospace">${center[0]}</text><text x="${c}" y="${c+20}" text-anchor="middle" font-size="12" fill="#8b9197">${center[1]}</text>`;
   return s+'</svg>';
+}
+// 本数を％に（四捨五入のずれを直して、合計をちょうど100にする）
+function percents(vs){
+  const tot=vs.reduce((a,b)=>a+b,0); if(!tot) return vs.map(()=>0);
+  const raw=vs.map(v=>v/tot*100), out=raw.map(Math.floor);
+  const order=raw.map((x,i)=>i).sort((a,b)=>(raw[b]-out[b])-(raw[a]-out[a]));
+  for(let k=0,left=100-out.reduce((a,b)=>a+b,0);k<left;k++) out[order[k]]++;
+  return out;
+}
+// 分析用の円グラフ。data：[{name,v,color,main}]、main の合計を真ん中に出す
+function ratePie(data,label){
+  const ps=percents(data.map(d=>d.v)), main=data.reduce((a,d,i)=>a+(d.main?ps[i]:0),0);
+  return `<div class="card"><div class="ttl">割合</div>
+    <div class="piew">${pieSVG(data,200,[main+'%',label])}</div>
+    <div class="legend" style="justify-content:center">${data.map((d,i)=>`<span><i style="background:${d.color}"></i>${d.name} <span class="num">${ps[i]}%</span></span>`).join('')}</div>
+  </div>`;
 }
 function renderPie(){
   const shown=byCard(history), vs=shown.filter(r=>!isSolo(r)), solo=!vs.length, list=solo?shown:vs;
