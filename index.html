@@ -410,6 +410,12 @@ function fmtDate(iso){const d=new Date(iso);return `${d.getMonth()+1}/${d.getDat
 
 /* ---------- 試合操作 ---------- */
 const memberName=i=>MEMBERS[i];
+// 3人のときの蹴る順番をランダムに決める（2人・1人はそのまま）
+function drawOrder(list){
+  const a=list.slice(); if(a.length<3) return a;
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
 function startMatch(type,sel=setup.sel){
   const ps=sel.map(i=>({name:memberName(i),icon:setup.roster[i].icon||'',color:SLOT_COLORS[i]}));
   const names=ps.map(p=>p.name);
@@ -454,7 +460,7 @@ async function quit(){
   current=null; store(LS.cur,null); render();
 }
 function rematch(){
-  const ps=current.players;
+  const ps=drawOrder(current.players);
   current=current.type==='so'?{type:'so',id:Date.now().toString(36),start:new Date().toISOString(),players:ps,zones:[],saved:false}
     :{id:Date.now().toString(36),start:new Date().toISOString(),players:ps,goals:[],saved:false};
   store(LS.cur,current); render();
@@ -470,7 +476,7 @@ function renderSetup(){
       ${c.map(i=>P_(memberName(i),C(i))).join('<span class="vs">vs</span>')}<span class="rd"></span></button>`).join('')}
   </div>
   <div class="card">
-    <div class="ttl">蹴る順番<button class="outline" onclick="rotateOrder()">入れ替え</button></div>
+    <div class="ttl">蹴る順番${sel.length===3?'<button class="outline" onclick="shuffleOrder()">ランダム</button>':'<button class="outline" onclick="rotateOrder()">入れ替え</button>'}</div>
     <div class="order">${sel.map(i=>P_(memberName(i),C(i))).join('<span class="ar">→</span>')}</div>
   </div>
   <div class="starts">
@@ -483,7 +489,9 @@ function renderSetup(){
     <div class="solo3">${MEMBERS.map((n,i)=>`<button class="outline" onclick="startMatch('so',[${i}])">${av(n,C(i))}${esc(n)}</button>`).join('')}</div>
   </div>`;
 }
-function pickCombo(k){setup.sel=COMBOS[k].slice();saveSetup();render()}
+function pickCombo(k){setup.sel=drawOrder(COMBOS[k]);saveSetup();render()}
+// 押したのに変わらないことがないよう、今と違う順番になるまで引く
+function shuffleOrder(){const old=setup.sel.join(); do setup.sel=drawOrder(setup.sel); while(setup.sel.join()===old); saveSetup();render()}
 function rotateOrder(){setup.sel.push(setup.sel.shift());saveSetup();render()}
 
 /* ---------- 画面：試合中 ---------- */
